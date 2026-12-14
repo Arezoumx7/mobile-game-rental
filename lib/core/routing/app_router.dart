@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/auth_provider.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/register_screen.dart';
+import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/board_games/presentation/admin_dashboard_screen.dart';
 import '../../features/board_games/presentation/owner_dashboard_screen.dart';
 import '../../features/board_games/presentation/user_dashboard_screen.dart';
@@ -23,30 +25,28 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   }
 
   return GoRouter(
-    initialLocation: '/login',
+    initialLocation: '/splash',
     redirect: (context, state) {
-      final isLoggingIn = state.matchedLocation == '/login';
+      final loc = state.matchedLocation;
+      final isPublicRoute =
+          loc == '/splash' || loc == '/login' || loc == '/register';
 
       if (user == null) {
-        return isLoggingIn ? null : '/login';
+        return isPublicRoute ? null : '/login';
       }
 
       final expectedHome = homeRouteForRole(user.role);
-      if (isLoggingIn) {
+      if (isPublicRoute) {
         return expectedHome;
       }
 
-      // Role-Based Access Control (RBAC) guard
-      if (state.matchedLocation.startsWith('/admin') &&
-          user.role != UserRole.admin) {
+      if (loc.startsWith('/admin') && user.role != UserRole.admin) {
         return expectedHome;
       }
-      if (state.matchedLocation.startsWith('/owner') &&
-          user.role != UserRole.owner) {
+      if (loc.startsWith('/owner') && user.role != UserRole.owner) {
         return expectedHome;
       }
-      if (state.matchedLocation.startsWith('/user') &&
-          user.role != UserRole.user) {
+      if (loc.startsWith('/user') && user.role != UserRole.user) {
         return expectedHome;
       }
 
@@ -54,8 +54,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(
+        path: '/splash',
+        builder: (context, state) => const SplashScreen(),
+      ),
+      GoRoute(
         path: '/login',
         builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/register',
+        builder: (context, state) => const RegisterScreen(),
       ),
       GoRoute(
         path: '/user',

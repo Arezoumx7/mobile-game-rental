@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
-import '../../auth/presentation/admin_verification_screen.dart';
+import '../../../core/services/app_state_provider.dart';
+import '../../auth/presentation/admin_users_screen.dart';
 import '../../auth/presentation/auth_provider.dart';
-import '../../penalty_management/presentation/admin_dispute_screen.dart';
 import 'admin_analytics_screen.dart';
+import 'admin_log_console_screen.dart';
 import 'admin_master_data_screen.dart';
 
 class AdminDashboardScreen extends ConsumerStatefulWidget {
@@ -20,6 +22,17 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final users = ref.watch(usersProvider);
+    final rentals = ref.watch(rentalsProvider);
+    final logs = ref.watch(activityLogProvider);
+    final store = ref.watch(storeConfigProvider);
+    final totalRevenue = rentals.fold<double>(0, (sum, r) => sum + r.totalPaid);
+    final currency = NumberFormat.compactCurrency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 1,
+    );
+
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FA),
       body: Column(
@@ -33,11 +46,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Column(
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Admin Console',
+                    const Text(
+                      'MeepleGo Dev Console',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 20,
@@ -45,18 +58,25 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                       ),
                     ),
                     Text(
-                      'Super Admin',
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
+                      'Admin Developer & Pengatur API (${store.storeName})',
+                      style: const TextStyle(color: Colors.white70, fontSize: 12),
                     ),
                   ],
                 ),
                 Row(
                   children: [
-                    const Text('System Status',
-                        style: TextStyle(color: Colors.white70, fontSize: 12)),
+                    Icon(
+                      Icons.circle,
+                      color: (store.weatherApiEnabled && store.mapApiEnabled)
+                          ? Colors.greenAccent
+                          : Colors.amberAccent,
+                      size: 12,
+                    ),
                     const SizedBox(width: 6),
-                    const Icon(Icons.circle,
-                        color: Colors.greenAccent, size: 12),
+                    const Text(
+                      'API',
+                      style: TextStyle(color: Colors.white70, fontSize: 12),
+                    ),
                     IconButton(
                       tooltip: 'Keluar',
                       onPressed: () => ref.read(authProvider.notifier).logout(),
@@ -71,39 +91,48 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                const Row(
+                Row(
                   children: [
                     Expanded(
                       child: _AdminKpiCard(
-                          label: 'Total Mitra', value: '42', color: Colors.blue),
+                        label: 'Total User',
+                        value: '${users.length}',
+                        color: Colors.indigo,
+                      ),
                     ),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: _AdminKpiCard(
-                          label: 'User Aktif',
-                          value: '1,240',
-                          color: Colors.green),
+                        label: 'Pendapatan Toko',
+                        value: currency.format(totalRevenue),
+                        color: Colors.green,
+                      ),
                     ),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: _AdminKpiCard(
-                          label: 'Dispute', value: '3', color: Colors.red),
+                        label: 'Log Events',
+                        value: '${logs.length}',
+                        color: Colors.deepOrange,
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 Card(
                   color: Colors.white,
                   child: ListTile(
-                    leading:
-                        const Icon(Icons.verified_user, color: Colors.green),
-                    title: const Text('Verifikasi Owner Baru'),
-                    subtitle: const Text('Validasi KTP & lokasi toko mitra'),
+                    leading: const Icon(Icons.manage_accounts,
+                        color: Colors.indigo),
+                    title: const Text('Manajemen User (CRUD)'),
+                    subtitle: const Text(
+                        'Tambah, edit, dan hapus akun user, owner, admin'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => const AdminVerificationScreen()),
+                        builder: (_) => const AdminUsersScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -111,15 +140,16 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 Card(
                   color: Colors.white,
                   child: ListTile(
-                    leading: const Icon(Icons.gavel, color: Colors.amber),
-                    title: const Text('Resolusi Sengketa & Denda'),
-                    subtitle:
-                        const Text('Review bukti & putuskan sengketa denda'),
+                    leading: const Icon(Icons.terminal, color: Colors.black87),
+                    title: const Text('Log Console Aktivitas'),
+                    subtitle: const Text(
+                        'Pantau log API, autentikasi, dan aktivitas sistem'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => const AdminDisputeScreen()),
+                        builder: (_) => const AdminLogConsoleScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -128,14 +158,15 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   color: Colors.white,
                   child: ListTile(
                     leading: const Icon(Icons.analytics, color: Colors.blue),
-                    title: const Text('Dashboard Analitik Global'),
-                    subtitle:
-                        const Text('Total transaksi & komisi platform'),
+                    title: const Text('Analisis Toko MeepleGo'),
+                    subtitle: const Text(
+                        'Pendapatan toko, total transaksi, stok, & peminjaman'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => const AdminAnalyticsScreen()),
+                        builder: (_) => const AdminAnalyticsScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -143,14 +174,16 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 Card(
                   color: Colors.white,
                   child: ListTile(
-                    leading: const Icon(Icons.tune, color: Colors.purple),
-                    title: const Text('Manajemen Master Data'),
-                    subtitle: const Text('Kategori, komisi, & radius peta'),
+                    leading: const Icon(Icons.api, color: Colors.teal),
+                    title: const Text('Pengatur API & Lokasi Toko'),
+                    subtitle: const Text(
+                        'Endpoint Map & Weather API, koordinat toko tunggal'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => const AdminMasterDataScreen()),
+                        builder: (_) => const AdminMasterDataScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -167,18 +200,17 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           if (idx == 1) {
             Navigator.push(
               context,
-              MaterialPageRoute(
-                  builder: (_) => const AdminVerificationScreen()),
+              MaterialPageRoute(builder: (_) => const AdminUsersScreen()),
             );
           } else if (idx == 2) {
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const AdminAnalyticsScreen()),
+              MaterialPageRoute(builder: (_) => const AdminLogConsoleScreen()),
             );
           } else if (idx == 3) {
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const AdminDisputeScreen()),
+              MaterialPageRoute(builder: (_) => const AdminAnalyticsScreen()),
             );
           } else if (idx == 4) {
             Navigator.push(
@@ -190,13 +222,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         items: const [
           BottomNavigationBarItem(
               icon: Icon(Icons.dashboard), label: 'Overview'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.verified_user), label: 'Verifikasi'),
+          BottomNavigationBarItem(icon: Icon(Icons.people), label: 'Users'),
+          BottomNavigationBarItem(icon: Icon(Icons.terminal), label: 'Console'),
           BottomNavigationBarItem(
               icon: Icon(Icons.analytics), label: 'Analitik'),
-          BottomNavigationBarItem(icon: Icon(Icons.gavel), label: 'Sengketa'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.settings), label: 'Pengaturan'),
+          BottomNavigationBarItem(icon: Icon(Icons.api), label: 'API'),
         ],
       ),
     );
@@ -224,9 +254,11 @@ class _AdminKpiCard extends StatelessWidget {
           children: [
             Text(
               value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontWeight: FontWeight.bold,
-                fontSize: 18,
+                fontSize: 16,
                 color: color,
               ),
             ),

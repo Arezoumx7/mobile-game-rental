@@ -1,113 +1,170 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../../../core/models/user_model.dart';
-import '../../../core/services/mock_data_service.dart';
-import '../../auth/presentation/auth_provider.dart';
+import '../../../core/services/app_state_provider.dart';
+import '../../weather_recommendation/presentation/weather_provider.dart';
 
 class StoreMapScreen extends ConsumerWidget {
   const StoreMapScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final currentUser = ref.watch(authProvider);
-    final owners = ref
-        .watch(mockUsersProvider)
-        .where((u) =>
-            u.role == UserRole.owner &&
-            u.latitude != null &&
-            u.longitude != null)
-        .toList();
-
-    final userLat = currentUser?.latitude ?? -7.9553;
-    final userLng = currentUser?.longitude ?? 112.6145;
-    final userPoint = LatLng(userLat, userLng);
-    final currency = NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp ',
-      decimalDigits: 0,
-    );
+    final store = ref.watch(storeConfigProvider);
+    final weather = ref.watch(weatherProvider);
+    final storePoint = LatLng(store.latitude, store.longitude);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Peta & Lokasi Toko Rental')),
+      appBar: AppBar(title: const Text('Lokasi Toko & Cuaca')),
       body: Column(
         children: [
           SizedBox(
-            height: 280,
-            child: FlutterMap(
-              options: MapOptions(
-                initialCenter: userPoint,
-                initialZoom: 13.0,
-              ),
-              children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.example.board_game_rental',
-                ),
-                MarkerLayer(
-                  markers: [
-                    Marker(
-                      point: userPoint,
-                      width: 40,
-                      height: 40,
-                      child: const Icon(
-                        Icons.person_pin_circle,
-                        color: Colors.blue,
-                        size: 38,
-                      ),
+            height: 300,
+            child: store.mapApiEnabled
+                ? FlutterMap(
+                    options: MapOptions(
+                      initialCenter: storePoint,
+                      initialZoom: 15.0,
                     ),
-                    ...owners.map(
-                      (owner) => Marker(
-                        point: LatLng(owner.latitude!, owner.longitude!),
-                        width: 40,
-                        height: 40,
-                        child: const Icon(
-                          Icons.storefront,
-                          color: Colors.red,
-                          size: 34,
-                        ),
+                    children: [
+                      TileLayer(
+                        urlTemplate: store.mapTileEndpoint,
+                        userAgentPackageName: 'com.example.board_game_rental',
                       ),
+                      CircleLayer(
+                        circles: [
+                          CircleMarker(
+                            point: storePoint,
+                            radius: 55,
+                            color: Colors.indigo.withValues(alpha: 0.15),
+                            borderColor: Colors.indigo,
+                            borderStrokeWidth: 2,
+                          ),
+                        ],
+                      ),
+                      MarkerLayer(
+                        markers: [
+                          Marker(
+                            point: storePoint,
+                            width: 48,
+                            height: 48,
+                            child: const Icon(
+                              Icons.storefront,
+                              color: Colors.red,
+                              size: 40,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  )
+                : Container(
+                    color: Colors.grey.shade200,
+                    child: const Center(
+                      child: Text('Map API sedang dinonaktifkan oleh Admin'),
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
           ),
           Expanded(
-            child: ListView.separated(
+            child: ListView(
               padding: const EdgeInsets.all(16),
-              itemCount: owners.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                final owner = owners[index];
-                final meters = Geolocator.distanceBetween(
-                  userLat,
-                  userLng,
-                  owner.latitude!,
-                  owner.longitude!,
-                );
-                final km = meters / 1000;
-                final estimatedShipping = (km * 3000).ceilToDouble();
-
-                return Card(
+              children: [
+                Card(
                   child: ListTile(
                     leading: const CircleAvatar(
-                      child: Icon(Icons.storefront),
+                      backgroundColor: Color(0xFF141E30),
+                      child: Icon(Icons.storefront, color: Colors.amber),
                     ),
-                    title: Text(owner.storeName ?? owner.name),
+                    title: Text(
+                      store.storeName,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
                     subtitle: Text(
-                      '${owner.address ?? "-"}\n'
-                      'Jarak: ${km.toStringAsFixed(2)} km • '
-                      'Ongkir: ${currency.format(estimatedShipping)} (atau Self-Pickup Rp 0)',
+                      '${store.address}\n'
+                      'Jam Buka: ${store.openHours} • Status: ${store.isStoreOpen ? "Buka" : "Tutup"}\n'
+                      'Koordinat: ${store.latitude.toStringAsFixed(4)}, ${store.longitude.toStringAsFixed(4)}',
                     ),
                     isThreeLine: true,
                   ),
-                );
-              },
+                ),
+                const SizedBox(height: 10),
+                Card(
+                  color: weather.isRainy
+                      ? Colors.indigo.shade50
+                      : Colors.amber.shade50,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              weather.isRainy
+                                  ? Icons.thunderstorm
+                                  : Icons.wb_sunny,
+                              size: 38,
+                              color: weather.isRainy
+                                  ? Colors.indigo
+                                  : Colors.orange,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Cuaca Daerah Toko',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.grey[700],
+                                    ),
+                                  ),
+                                  Text(
+                                    '${weather.temperatureC.toStringAsFixed(1)}°C • ${weather.condition}',
+                                    style: const TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Perbarui Cuaca Toko',
+                              onPressed: weather.isLoading
+                                  ? null
+                                  : () => ref
+                                      .read(weatherProvider.notifier)
+                                      .fetchStoreWeather(),
+                              icon: const Icon(Icons.refresh),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          weather.isRainy
+                              ? 'Rekomendasi: Cuaca sekitar toko sedang hujan, gunakan kurir atau pilih game indoor.'
+                              : 'Rekomendasi: Cuaca cerah di sekitar toko, nyaman untuk pickup langsung!',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey[800],
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Sumber: ${weather.isLiveApi ? "Open-Meteo Live API" : "Fallback Lokal"}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey[600],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

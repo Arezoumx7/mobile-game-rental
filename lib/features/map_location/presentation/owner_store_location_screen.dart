@@ -3,7 +3,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../../auth/presentation/auth_provider.dart';
+import '../../../core/services/app_state_provider.dart';
+import '../../weather_recommendation/presentation/weather_provider.dart';
 
 class OwnerStoreLocationScreen extends ConsumerStatefulWidget {
   const OwnerStoreLocationScreen({super.key});
@@ -20,15 +21,14 @@ class _OwnerStoreLocationScreenState
   @override
   void initState() {
     super.initState();
-    final owner = ref.read(authProvider);
-    _selectedPoint = LatLng(
-      owner?.latitude ?? -7.9467,
-      owner?.longitude ?? 112.6157,
-    );
+    final store = ref.read(storeConfigProvider);
+    _selectedPoint = LatLng(store.latitude, store.longitude);
   }
 
   @override
   Widget build(BuildContext context) {
+    final store = ref.watch(storeConfigProvider);
+
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan Lokasi Toko (Map Pin)')),
       body: Column(
@@ -37,24 +37,24 @@ class _OwnerStoreLocationScreenState
             child: FlutterMap(
               options: MapOptions(
                 initialCenter: _selectedPoint,
-                initialZoom: 14.0,
+                initialZoom: 15.0,
                 onTap: (_, point) => setState(() => _selectedPoint = point),
               ),
               children: [
                 TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  urlTemplate: store.mapTileEndpoint,
                   userAgentPackageName: 'com.example.board_game_rental',
                 ),
                 MarkerLayer(
                   markers: [
                     Marker(
                       point: _selectedPoint,
-                      width: 44,
-                      height: 44,
+                      width: 48,
+                      height: 48,
                       child: const Icon(
                         Icons.location_on,
                         color: Colors.red,
-                        size: 40,
+                        size: 42,
                       ),
                     ),
                   ],
@@ -67,7 +67,8 @@ class _OwnerStoreLocationScreenState
             child: Column(
               children: [
                 Text(
-                  'Koordinat Toko: ${_selectedPoint.latitude.toStringAsFixed(5)}, '
+                  'Koordinat Toko ${store.storeName}: '
+                  '${_selectedPoint.latitude.toStringAsFixed(5)}, '
                   '${_selectedPoint.longitude.toStringAsFixed(5)}',
                 ),
                 const SizedBox(height: 12),
@@ -75,9 +76,19 @@ class _OwnerStoreLocationScreenState
                   width: double.infinity,
                   child: FilledButton.icon(
                     onPressed: () {
+                      ref.read(storeConfigProvider.notifier).updateLocation(
+                            _selectedPoint.latitude,
+                            _selectedPoint.longitude,
+                          );
+                      ref.read(activityLogProvider.notifier).addLog(
+                            LogLevel.action,
+                            'STORE_MAP',
+                            'Lokasi toko diubah ke ${_selectedPoint.latitude.toStringAsFixed(4)}, ${_selectedPoint.longitude.toStringAsFixed(4)}',
+                          );
+                      ref.read(weatherProvider.notifier).fetchStoreWeather();
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Lokasi pickup toko berhasil disimpan.'),
+                          content: Text('Lokasi toko & cuaca berhasil diperbarui.'),
                         ),
                       );
                       Navigator.pop(context);

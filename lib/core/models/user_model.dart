@@ -21,6 +21,7 @@ class UserModel {
   final double? latitude;
   final double? longitude;
   final String? storeName; // Khusus role owner
+  final String password;
 
   const UserModel({
     required this.id,
@@ -32,6 +33,7 @@ class UserModel {
     this.latitude,
     this.longitude,
     this.storeName,
+    this.password = '123456',
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
@@ -45,6 +47,7 @@ class UserModel {
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
       storeName: json['store_name'] as String?,
+      password: json['password'] as String? ?? '123456',
     );
   }
 
@@ -72,6 +75,7 @@ class UserModel {
     double? latitude,
     double? longitude,
     String? storeName,
+    String? password,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -83,6 +87,7 @@ class UserModel {
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
       storeName: storeName ?? this.storeName,
+      password: password ?? this.password,
     );
   }
 }

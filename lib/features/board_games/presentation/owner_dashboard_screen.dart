@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
+import '../../../core/models/rental_model.dart';
+import '../../../core/services/app_state_provider.dart';
 import '../../auth/presentation/auth_provider.dart';
 import '../../calculator/presentation/owner_calculator_screen.dart';
 import '../../calendar_booking/presentation/owner_calendar_screen.dart';
@@ -17,12 +20,23 @@ class OwnerDashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
-  bool _isStoreOpen = true;
   int _navIndex = 0;
 
   @override
   Widget build(BuildContext context) {
-    final owner = ref.watch(authProvider);
+    final store = ref.watch(storeConfigProvider);
+    final rentals = ref.watch(rentalsProvider);
+    final games = ref.watch(ownerInventoryProvider);
+    final totalRevenue = rentals.fold<double>(0, (sum, r) => sum + r.totalPaid);
+    final activeCount =
+        rentals.where((r) => r.status == RentalStatus.active).length;
+    final overdueCount =
+        rentals.where((r) => r.status == RentalStatus.overdue).length;
+    final currency = NumberFormat.compactCurrency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 1,
+    );
 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FA),
@@ -49,19 +63,23 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
                       ),
                     ),
                     Text(
-                      owner?.storeName ?? 'Toko Board Game',
+                      store.storeName,
                       style: const TextStyle(color: Colors.white70, fontSize: 12),
                     ),
                   ],
                 ),
                 Row(
                   children: [
-                    const Text('Toko Buka',
-                        style: TextStyle(color: Colors.white, fontSize: 12)),
+                    Text(
+                      store.isStoreOpen ? 'Toko Buka' : 'Tutup',
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
                     Switch(
-                      value: _isStoreOpen,
+                      value: store.isStoreOpen,
                       activeColor: Colors.greenAccent,
-                      onChanged: (v) => setState(() => _isStoreOpen = v),
+                      onChanged: (v) => ref
+                          .read(storeConfigProvider.notifier)
+                          .toggleStoreOpen(v),
                     ),
                     IconButton(
                       tooltip: 'Keluar',
@@ -77,28 +95,28 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                const Row(
+                Row(
                   children: [
                     Expanded(
                       child: _OwnerKpiCard(
                         title: 'Pendapatan',
-                        value: 'Rp 8.42M',
+                        value: currency.format(totalRevenue),
                         color: Colors.green,
                       ),
                     ),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: _OwnerKpiCard(
                         title: 'Aktif Disewa',
-                        value: '14 Game',
+                        value: '$activeCount Unit',
                         color: Colors.indigo,
                       ),
                     ),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: _OwnerKpiCard(
                         title: 'Terlambat',
-                        value: '2',
+                        value: '$overdueCount',
                         color: Colors.red,
                       ),
                     ),
@@ -109,14 +127,33 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
                   color: Colors.white,
                   child: ListTile(
                     leading:
-                        const Icon(Icons.calendar_month, color: Colors.red),
-                    title: const Text('Kalender Ketersediaan & Reservasi'),
-                    subtitle: const Text('Blokir tanggal libur atau maintenance'),
+                        const Icon(Icons.inventory_2, color: Colors.indigo),
+                    title: const Text('Kelola Produk Toko (CRUD)'),
+                    subtitle: Text(
+                        '${games.length} produk terdaftar • Nama, genre, pemain, harga, stok, gambar'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => const OwnerCalendarScreen()),
+                        builder: (_) => const OwnerInventoryScreen(),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Card(
+                  color: Colors.white,
+                  child: ListTile(
+                    leading:
+                        const Icon(Icons.calendar_month, color: Colors.red),
+                    title: const Text('Kalender Ketersediaan & Reservasi'),
+                    subtitle: const Text('Jadwal sewa aktif & blokir tanggal libur'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const OwnerCalendarScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -128,12 +165,13 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
                         const Icon(Icons.calculate, color: Colors.deepOrange),
                     title: const Text('Kalkulator Bisnis & Denda'),
                     subtitle:
-                        const Text('Hitung ROI/BEP & denda keterlambatan'),
+                        const Text('Hitung ROI/BEP & simulasi denda keterlambatan'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => const OwnerCalculatorScreen()),
+                        builder: (_) => const OwnerCalculatorScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -141,32 +179,17 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
                 Card(
                   color: Colors.white,
                   child: ListTile(
-                    leading:
-                        const Icon(Icons.inventory_2, color: Colors.indigo),
-                    title: const Text('Kelola Barang & Harga'),
-                    subtitle: const Text('CRUD katalog board game toko'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const OwnerInventoryScreen()),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Card(
-                  color: Colors.white,
-                  child: ListTile(
-                    leading: const Icon(Icons.assignment_return,
+                    leading: const Icon(Icons.assignment_late,
                         color: Colors.teal),
-                    title: const Text('Pengembalian & Denda'),
-                    subtitle:
-                        const Text('Checklist komponen & terbitkan tagihan'),
+                    title: const Text('Dashboard Peminjaman User'),
+                    subtitle: const Text(
+                        'Pantau peminjaman & denda otomatis jika melewati waktu'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => const OwnerReturnPenaltyScreen()),
+                        builder: (_) => const OwnerReturnPenaltyScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -177,12 +200,13 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
                     leading:
                         const Icon(Icons.location_on, color: Colors.green),
                     title: const Text('Pengaturan Lokasi Toko (Map Pin)'),
-                    subtitle: const Text('Atur titik koordinat pickup toko'),
+                    subtitle: Text(store.address),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => const OwnerStoreLocationScreen()),
+                        builder: (_) => const OwnerStoreLocationScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -223,13 +247,13 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
           BottomNavigationBarItem(
               icon: Icon(Icons.dashboard), label: 'Dashboard'),
           BottomNavigationBarItem(
-              icon: Icon(Icons.inventory), label: 'Inventaris'),
+              icon: Icon(Icons.inventory), label: 'Produk'),
           BottomNavigationBarItem(
               icon: Icon(Icons.calendar_month), label: 'Kalender'),
           BottomNavigationBarItem(
               icon: Icon(Icons.calculate), label: 'Kalkulator'),
           BottomNavigationBarItem(
-              icon: Icon(Icons.assignment_return), label: 'Denda'),
+              icon: Icon(Icons.assignment), label: 'Peminjaman'),
         ],
       ),
     );
@@ -261,6 +285,8 @@ class _OwnerKpiCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 15,

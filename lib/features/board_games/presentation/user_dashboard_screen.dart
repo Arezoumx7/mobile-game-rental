@@ -4,13 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../../../core/services/mock_data_service.dart';
+import '../../../core/services/app_state_provider.dart';
+import '../../../core/widgets/board_game_cover.dart';
 import '../../auth/presentation/auth_provider.dart';
 import '../../calculator/presentation/user_rental_calculator_screen.dart';
 import '../../calendar_booking/presentation/user_booking_calendar_screen.dart';
 import '../../map_location/presentation/store_map_screen.dart';
 import '../../rental_management/presentation/user_orders_screen.dart';
 import '../../weather_recommendation/presentation/weather_provider.dart';
+import 'owner_inventory_screen.dart';
 import 'user_catalog_screen.dart';
 
 class UserDashboardScreen extends ConsumerStatefulWidget {
@@ -27,9 +29,9 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(authProvider);
+    final store = ref.watch(storeConfigProvider);
     final weather = ref.watch(weatherProvider);
-    final games = ref.watch(mockBoardGamesProvider);
+    final games = ref.watch(ownerInventoryProvider);
     final currency = NumberFormat.currency(
       locale: 'id_ID',
       symbol: 'Rp ',
@@ -38,14 +40,17 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
 
     final filteredGames = games.where((g) {
       if (_searchQuery.isEmpty) return true;
-      return g.title.toLowerCase().contains(_searchQuery.toLowerCase());
+      final q = _searchQuery.toLowerCase();
+      return g.title.toLowerCase().contains(q) ||
+          g.category.toLowerCase().contains(q);
     }).toList();
+
+    final storePoint = LatLng(store.latitude, store.longitude);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FA),
       body: Column(
         children: [
-          // Dark Navy Header
           Container(
             padding: const EdgeInsets.fromLTRB(16, 44, 16, 16),
             decoration: const BoxDecoration(
@@ -57,13 +62,20 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Dice & Board',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    const Row(
+                      children: [
+                        Icon(Icons.casino_rounded,
+                            color: Colors.amber, size: 24),
+                        SizedBox(width: 8),
+                        Text(
+                          'MeepleGo',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
                     ),
                     IconButton(
                       tooltip: 'Keluar',
@@ -75,10 +87,15 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    const CircleAvatar(
+                    CircleAvatar(
                       radius: 18,
-                      backgroundColor: Colors.indigo,
-                      child: Icon(Icons.person, color: Colors.white, size: 20),
+                      backgroundColor:
+                          weather.isRainy ? Colors.indigo : Colors.orange,
+                      child: Icon(
+                        weather.isRainy ? Icons.thunderstorm : Icons.wb_sunny,
+                        color: Colors.white,
+                        size: 20,
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -86,7 +103,7 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${weather.locationName} • ${weather.temperatureC.toStringAsFixed(0)}°C',
+                            'Cuaca Toko: ${weather.temperatureC.toStringAsFixed(1)}°C • ${weather.condition}',
                             style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w600,
@@ -95,8 +112,8 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
                           ),
                           Text(
                             weather.isRainy
-                                ? 'Rainy - Recommended: Indoor Party Games!'
-                                : '${weather.condition} - Siap main di mana saja!',
+                                ? 'Sekitar toko hujan — cocok main Indoor Games!'
+                                : '${store.storeName} (${store.isStoreOpen ? "Buka" : "Tutup"})',
                             style: const TextStyle(
                               color: Colors.white70,
                               fontSize: 11,
@@ -106,10 +123,23 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
                       ),
                     ),
                     IconButton(
-                      onPressed: () =>
-                          ref.read(weatherProvider.notifier).refreshFromGps(),
-                      icon: const Icon(Icons.my_location,
-                          color: Colors.white70, size: 20),
+                      tooltip: 'Refresh Cuaca Toko',
+                      onPressed: weather.isLoading
+                          ? null
+                          : () => ref
+                              .read(weatherProvider.notifier)
+                              .fetchStoreWeather(),
+                      icon: weather.isLoading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white70,
+                              ),
+                            )
+                          : const Icon(Icons.refresh,
+                              color: Colors.white70, size: 20),
                     ),
                   ],
                 ),
@@ -144,16 +174,16 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Rainy Outside?\nStay Cozy Indoor!',
+                                  'Di Luar Hujan?\nMain Board Game di Rumah!',
                                   style: TextStyle(
                                     color: Colors.white,
-                                    fontSize: 16,
+                                    fontSize: 15,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
                                 SizedBox(height: 4),
                                 Text(
-                                  'Tap untuk lihat game indoor',
+                                  'Tap untuk cek stok game indoor toko',
                                   style: TextStyle(
                                     color: Colors.white70,
                                     fontSize: 12,
@@ -162,7 +192,7 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
                               ],
                             ),
                           ),
-                          Icon(Icons.casino, color: Colors.amber, size: 42),
+                          Icon(Icons.casino, color: Colors.amber, size: 40),
                         ],
                       ),
                     ),
@@ -171,7 +201,7 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
                 ],
                 TextField(
                   decoration: InputDecoration(
-                    hintText: 'Search board games...',
+                    hintText: 'Cari nama atau genre board game...',
                     prefixIcon: const Icon(Icons.search),
                     filled: true,
                     fillColor: Colors.white,
@@ -187,10 +217,10 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Nearest Rental Hubs',
-                      style:
-                          TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    Text(
+                      'Lokasi ${store.storeName}',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 15),
                     ),
                     TextButton(
                       onPressed: () => Navigator.push(
@@ -198,30 +228,48 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
                         MaterialPageRoute(
                             builder: (_) => const StoreMapScreen()),
                       ),
-                      child: const Text('Lihat Peta'),
+                      child: const Text('Detail Peta & Cuaca'),
                     ),
                   ],
                 ),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: SizedBox(
-                    height: 110,
-                    child: FlutterMap(
-                      options: MapOptions(
-                        initialCenter: LatLng(
-                          user?.latitude ?? -7.9553,
-                          user?.longitude ?? 112.6145,
-                        ),
-                        initialZoom: 13,
-                      ),
-                      children: [
-                        TileLayer(
-                          urlTemplate:
-                              'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                          userAgentPackageName: 'com.example.board_game_rental',
-                        ),
-                      ],
-                    ),
+                    height: 125,
+                    child: store.mapApiEnabled
+                        ? FlutterMap(
+                            options: MapOptions(
+                              initialCenter: storePoint,
+                              initialZoom: 14,
+                            ),
+                            children: [
+                              TileLayer(
+                                urlTemplate: store.mapTileEndpoint,
+                                userAgentPackageName:
+                                    'com.example.board_game_rental',
+                              ),
+                              MarkerLayer(
+                                markers: [
+                                  Marker(
+                                    point: storePoint,
+                                    width: 40,
+                                    height: 40,
+                                    child: const Icon(
+                                      Icons.storefront,
+                                      color: Colors.red,
+                                      size: 34,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          )
+                        : Container(
+                            color: Colors.grey.shade200,
+                            child: const Center(
+                              child: Text('Map API sedang dinonaktifkan Admin'),
+                            ),
+                          ),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -229,7 +277,7 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'Browse',
+                      'Koleksi Board Game',
                       style:
                           TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                     ),
@@ -239,7 +287,7 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
                         MaterialPageRoute(
                             builder: (_) => const UserCatalogScreen()),
                       ),
-                      child: const Text('See All'),
+                      child: const Text('Cek Semua Barang'),
                     ),
                   ],
                 ),
@@ -251,10 +299,11 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
                     crossAxisCount: 2,
                     mainAxisSpacing: 10,
                     crossAxisSpacing: 10,
-                    childAspectRatio: 0.92,
+                    childAspectRatio: 0.78,
                   ),
                   itemBuilder: (context, index) {
                     final game = filteredGames[index];
+                    final inStock = game.isAvailable && game.stock > 0;
                     return Card(
                       color: Colors.white,
                       child: InkWell(
@@ -272,14 +321,43 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
-                                child: Container(
-                                  width: double.infinity,
-                                  decoration: BoxDecoration(
-                                    color: Colors.indigo.shade50,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: const Icon(Icons.extension,
-                                      size: 40, color: Colors.indigo),
+                                child: Stack(
+                                  children: [
+                                    BoardGameCover(
+                                      imageUrl: game.imageUrl,
+                                      title: game.title,
+                                      category: game.category,
+                                      width: double.infinity,
+                                      height: double.infinity,
+                                    ),
+                                    Positioned(
+                                      top: 6,
+                                      right: 6,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: inStock
+                                              ? Colors.green.shade700
+                                              : Colors.red.shade700,
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          inStock
+                                              ? 'Stok ${game.stock}'
+                                              : 'Habis',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -291,17 +369,21 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
                                     fontWeight: FontWeight.bold),
                               ),
                               Text(
-                                '${currency.format(game.pricePerDay)}/hari',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey[700],
-                                ),
-                              ),
-                              Text(
-                                '${game.minPlayers}-${game.maxPlayers} Players',
+                                '${game.category} • ${game.minPlayers}-${game.maxPlayers} Pemain',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: Colors.grey[500],
+                                  color: Colors.grey[600],
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${currency.format(game.pricePerDay)}/hari',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF3F51B5),
                                 ),
                               ),
                             ],
@@ -348,10 +430,10 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
           BottomNavigationBarItem(icon: Icon(Icons.map), label: 'Map'),
           BottomNavigationBarItem(
-              icon: Icon(Icons.calendar_month), label: 'Calendar'),
+              icon: Icon(Icons.inventory_2_outlined), label: 'Cek Barang'),
           BottomNavigationBarItem(
               icon: Icon(Icons.calculate), label: 'Calculator'),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Orders'),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profil'),
         ],
       ),
     );

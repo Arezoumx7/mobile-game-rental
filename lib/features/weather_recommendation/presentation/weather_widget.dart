@@ -49,10 +49,10 @@ class WeatherRecommendationCard extends ConsumerWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Perbarui Cuaca GPS',
+                  tooltip: 'Perbarui Cuaca Toko',
                   onPressed: () =>
-                      ref.read(weatherProvider.notifier).refreshFromGps(),
-                  icon: const Icon(Icons.my_location),
+                      ref.read(weatherProvider.notifier).fetchStoreWeather(),
+                  icon: const Icon(Icons.refresh),
                 ),
               ],
             ),

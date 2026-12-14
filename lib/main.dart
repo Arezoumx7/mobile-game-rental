@@ -20,7 +20,7 @@ class BoardGameRentalApp extends ConsumerWidget {
     final router = ref.watch(appRouterProvider);
 
     return MaterialApp.router(
-      title: 'Board Game Rental',
+      title: 'MeepleGo',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       routerConfig: router,

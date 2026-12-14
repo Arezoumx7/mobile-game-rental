@@ -12,6 +12,7 @@ class BoardGameModel {
   final double purchasePrice; // Untuk kalkulator ROI / BEP Owner
   final bool isIndoorRecommended; // Untuk rekomendasi cuaca hujan
   final bool isAvailable;
+  final int stock;
   final String? imageUrl;
   final List<DateTime> blockedDates; // Tanggal libur / maintenance dari Owner
 
@@ -29,6 +30,7 @@ class BoardGameModel {
     required this.purchasePrice,
     this.isIndoorRecommended = true,
     this.isAvailable = true,
+    this.stock = 1,
     this.imageUrl,
     this.blockedDates = const [],
   });
@@ -49,6 +51,7 @@ class BoardGameModel {
       purchasePrice: (json['purchase_price'] as num?)?.toDouble() ?? 0.0,
       isIndoorRecommended: json['is_indoor_recommended'] as bool? ?? true,
       isAvailable: json['is_available'] as bool? ?? true,
+      stock: (json['stock'] as num?)?.toInt() ?? 1,
       imageUrl: json['image_url'] as String?,
       blockedDates: rawBlocked
           .map((e) => DateTime.tryParse(e.toString()))
@@ -72,6 +75,7 @@ class BoardGameModel {
       'purchase_price': purchasePrice,
       'is_indoor_recommended': isIndoorRecommended,
       'is_available': isAvailable,
+      'stock': stock,
       'image_url': imageUrl,
       'blocked_dates': blockedDates.map((d) => d.toIso8601String()).toList(),
     };
@@ -91,6 +95,7 @@ class BoardGameModel {
     double? purchasePrice,
     bool? isIndoorRecommended,
     bool? isAvailable,
+    int? stock,
     String? imageUrl,
     List<DateTime>? blockedDates,
   }) {
@@ -108,6 +113,7 @@ class BoardGameModel {
       purchasePrice: purchasePrice ?? this.purchasePrice,
       isIndoorRecommended: isIndoorRecommended ?? this.isIndoorRecommended,
       isAvailable: isAvailable ?? this.isAvailable,
+      stock: stock ?? this.stock,
       imageUrl: imageUrl ?? this.imageUrl,
       blockedDates: blockedDates ?? this.blockedDates,
     );
