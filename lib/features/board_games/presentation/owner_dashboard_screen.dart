@@ -3,12 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/models/rental_model.dart';
-import '../../../core/services/app_state_provider.dart';
+import '../../../core/services/mock_data_service.dart';
 import '../../auth/presentation/auth_provider.dart';
 import '../../calculator/presentation/owner_calculator_screen.dart';
 import '../../calendar_booking/presentation/owner_calendar_screen.dart';
 import '../../map_location/presentation/owner_store_location_screen.dart';
 import '../../penalty_management/presentation/owner_return_penalty_screen.dart';
+import '../../rental_management/presentation/rental_provider.dart';
 import 'owner_inventory_screen.dart';
 
 class OwnerDashboardScreen extends ConsumerStatefulWidget {
@@ -20,23 +21,35 @@ class OwnerDashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
+  bool _isStoreOpen = true;
   int _navIndex = 0;
 
   @override
   Widget build(BuildContext context) {
-    final store = ref.watch(storeConfigProvider);
-    final rentals = ref.watch(rentalsProvider);
-    final games = ref.watch(ownerInventoryProvider);
-    final totalRevenue = rentals.fold<double>(0, (sum, r) => sum + r.totalPaid);
-    final activeCount =
-        rentals.where((r) => r.status == RentalStatus.active).length;
-    final overdueCount =
-        rentals.where((r) => r.status == RentalStatus.overdue).length;
-    final currency = NumberFormat.compactCurrency(
+    final owner = ref.watch(authProvider);
+    final rentals = ref
+        .watch(rentalProvider)
+        .where((r) => r.ownerId == (owner?.id ?? 'owner-1'))
+        .toList();
+    final users = ref.watch(mockUsersProvider);
+    final games = ref.watch(mockBoardGamesProvider);
+    final lateFeePerDay = ref.watch(lateFeePerDayProvider);
+    final rentalNotifier = ref.read(rentalProvider.notifier);
+
+    final dateFmt = DateFormat('dd/MM/yy');
+    final currency = NumberFormat.currency(
       locale: 'id_ID',
       symbol: 'Rp ',
-      decimalDigits: 1,
+      decimalDigits: 0,
     );
+
+    final activeCount =
+        rentals.where((r) => r.status == RentalStatus.active).length;
+    final overdueCount = rentals
+        .where((r) =>
+            r.status == RentalStatus.overdue ||
+            rentalNotifier.calculateLateDays(r) > 0)
+        .length;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FA),
@@ -63,23 +76,20 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
                       ),
                     ),
                     Text(
-                      store.storeName,
-                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                      owner?.storeName ?? 'Toko Board Game',
+                      style:
+                          const TextStyle(color: Colors.white70, fontSize: 12),
                     ),
                   ],
                 ),
                 Row(
                   children: [
-                    Text(
-                      store.isStoreOpen ? 'Toko Buka' : 'Tutup',
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
-                    ),
+                    const Text('Toko Buka',
+                        style: TextStyle(color: Colors.white, fontSize: 12)),
                     Switch(
-                      value: store.isStoreOpen,
+                      value: _isStoreOpen,
                       activeColor: Colors.greenAccent,
-                      onChanged: (v) => ref
-                          .read(storeConfigProvider.notifier)
-                          .toggleStoreOpen(v),
+                      onChanged: (v) => setState(() => _isStoreOpen = v),
                     ),
                     IconButton(
                       tooltip: 'Keluar',
@@ -97,10 +107,10 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
               children: [
                 Row(
                   children: [
-                    Expanded(
+                    const Expanded(
                       child: _OwnerKpiCard(
                         title: 'Pendapatan',
-                        value: currency.format(totalRevenue),
+                        value: 'Rp 8.42M',
                         color: Colors.green,
                       ),
                     ),
@@ -108,7 +118,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
                     Expanded(
                       child: _OwnerKpiCard(
                         title: 'Aktif Disewa',
-                        value: '$activeCount Unit',
+                        value: '$activeCount Game',
                         color: Colors.indigo,
                       ),
                     ),
@@ -122,38 +132,130 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Tabel Peminjaman & Persetujuan',
+                      style:
+                          TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _showLateFeeDialog(context, lateFeePerDay),
+                      icon: const Icon(Icons.edit, size: 16),
+                      label: Text(
+                        'Denda: ${currency.format(lateFeePerDay)}/hr',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 Card(
                   color: Colors.white,
-                  child: ListTile(
-                    leading:
-                        const Icon(Icons.inventory_2, color: Colors.indigo),
-                    title: const Text('Kelola Produk Toko (CRUD)'),
-                    subtitle: Text(
-                        '${games.length} produk terdaftar • Nama, genre, pemain, harga, stok, gambar'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const OwnerInventoryScreen(),
-                      ),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: DataTable(
+                      columnSpacing: 16,
+                      columns: const [
+                        DataColumn(label: Text('Penyewa')),
+                        DataColumn(label: Text('Board Game')),
+                        DataColumn(label: Text('Tanggal Sewa')),
+                        DataColumn(label: Text('Status')),
+                        DataColumn(label: Text('Denda')),
+                        DataColumn(label: Text('Persetujuan / Aksi')),
+                      ],
+                      rows: rentals.map((r) {
+                        final borrower = users.firstWhere(
+                          (u) => u.id == r.userId,
+                          orElse: () => users.first,
+                        );
+                        final game = games.firstWhere(
+                          (g) => g.id == r.boardGameId,
+                          orElse: () => games.first,
+                        );
+                        final lateDays = rentalNotifier.calculateLateDays(r);
+                        final penalty = rentalNotifier.calculateLatePenalty(r);
+
+                        return DataRow(
+                          cells: [
+                            DataCell(Text(borrower.name)),
+                            DataCell(Text(game.title)),
+                            DataCell(
+                              Text(
+                                '${dateFmt.format(r.startDate)} - ${dateFmt.format(r.endDate)}',
+                              ),
+                            ),
+                            DataCell(
+                              Chip(
+                                label: Text(
+                                  r.status.name.toUpperCase(),
+                                  style: const TextStyle(fontSize: 11),
+                                ),
+                              ),
+                            ),
+                            DataCell(
+                              Text(
+                                penalty > 0
+                                    ? '${currency.format(penalty)} ($lateDays hr)'
+                                    : '-',
+                                style: TextStyle(
+                                  color:
+                                      penalty > 0 ? Colors.red : Colors.black54,
+                                  fontWeight: penalty > 0
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                ),
+                              ),
+                            ),
+                            DataCell(
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (r.status == RentalStatus.pending) ...[
+                                    FilledButton(
+                                      onPressed: () =>
+                                          rentalNotifier.approveRental(r.id),
+                                      child: const Text('Setujui'),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    OutlinedButton(
+                                      onPressed: () =>
+                                          rentalNotifier.rejectRental(r.id),
+                                      child: const Text('Tolak'),
+                                    ),
+                                  ] else if (r.status == RentalStatus.active ||
+                                      r.status == RentalStatus.overdue) ...[
+                                    FilledButton.tonal(
+                                      onPressed: () =>
+                                          rentalNotifier.markReturned(r.id),
+                                      child: const Text('Tandai Kembali'),
+                                    ),
+                                  ] else
+                                    const Text('-'),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      }).toList(),
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 14),
                 Card(
                   color: Colors.white,
                   child: ListTile(
                     leading:
                         const Icon(Icons.calendar_month, color: Colors.red),
                     title: const Text('Kalender Ketersediaan & Reservasi'),
-                    subtitle: const Text('Jadwal sewa aktif & blokir tanggal libur'),
+                    subtitle: const Text('Blokir tanggal libur atau maintenance'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const OwnerCalendarScreen(),
-                      ),
+                          builder: (_) => const OwnerCalendarScreen()),
                     ),
                   ),
                 ),
@@ -165,31 +267,12 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
                         const Icon(Icons.calculate, color: Colors.deepOrange),
                     title: const Text('Kalkulator Bisnis & Denda'),
                     subtitle:
-                        const Text('Hitung ROI/BEP & simulasi denda keterlambatan'),
+                        const Text('Hitung ROI/BEP & denda keterlambatan'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const OwnerCalculatorScreen(),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Card(
-                  color: Colors.white,
-                  child: ListTile(
-                    leading: const Icon(Icons.assignment_late,
-                        color: Colors.teal),
-                    title: const Text('Dashboard Peminjaman User'),
-                    subtitle: const Text(
-                        'Pantau peminjaman & denda otomatis jika melewati waktu'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const OwnerReturnPenaltyScreen(),
-                      ),
+                          builder: (_) => const OwnerCalculatorScreen()),
                     ),
                   ),
                 ),
@@ -200,13 +283,12 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
                     leading:
                         const Icon(Icons.location_on, color: Colors.green),
                     title: const Text('Pengaturan Lokasi Toko (Map Pin)'),
-                    subtitle: Text(store.address),
+                    subtitle: const Text('Atur titik koordinat pickup toko'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const OwnerStoreLocationScreen(),
-                      ),
+                          builder: (_) => const OwnerStoreLocationScreen()),
                     ),
                   ),
                 ),
@@ -247,13 +329,47 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
           BottomNavigationBarItem(
               icon: Icon(Icons.dashboard), label: 'Dashboard'),
           BottomNavigationBarItem(
-              icon: Icon(Icons.inventory), label: 'Produk'),
+              icon: Icon(Icons.inventory), label: 'Inventaris'),
           BottomNavigationBarItem(
               icon: Icon(Icons.calendar_month), label: 'Kalender'),
           BottomNavigationBarItem(
               icon: Icon(Icons.calculate), label: 'Kalkulator'),
           BottomNavigationBarItem(
-              icon: Icon(Icons.assignment), label: 'Peminjaman'),
+              icon: Icon(Icons.assignment_return), label: 'Denda'),
+        ],
+      ),
+    );
+  }
+
+  void _showLateFeeDialog(BuildContext context, double currentFee) {
+    final ctrl = TextEditingController(text: currentFee.toStringAsFixed(0));
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Atur Tarif Denda / Hari'),
+        content: TextField(
+          controller: ctrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Tarif Denda per Hari (Rp)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final val = double.tryParse(ctrl.text);
+              if (val != null) {
+                ref.read(lateFeePerDayProvider.notifier).setLateFee(val);
+              }
+              Navigator.pop(ctx);
+            },
+            child: const Text('Simpan'),
+          ),
         ],
       ),
     );
@@ -285,8 +401,6 @@ class _OwnerKpiCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 15,

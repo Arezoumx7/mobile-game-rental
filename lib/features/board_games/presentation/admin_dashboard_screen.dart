@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/services/app_state_provider.dart';
+import '../../../core/widgets/smooth_entrance.dart';
 import '../../auth/presentation/admin_users_screen.dart';
 import '../../auth/presentation/auth_provider.dart';
 import 'admin_analytics_screen.dart';
@@ -119,53 +120,63 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                Card(
-                  color: Colors.white,
-                  child: ListTile(
-                    leading: const Icon(Icons.manage_accounts,
-                        color: Colors.indigo),
-                    title: const Text('Manajemen User (CRUD)'),
-                    subtitle: const Text(
-                        'Tambah, edit, dan hapus akun user, owner, admin'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const AdminUsersScreen(),
+                SmoothEntrance(
+                  index: 1,
+                  child: Card(
+                    color: Colors.white,
+                    child: ListTile(
+                      leading: const Icon(Icons.manage_accounts,
+                          color: Colors.indigo),
+                      title: const Text('Manajemen Pengguna'),
+                      subtitle: const Text(
+                          'Kelola akun pengguna, mitra toko, dan administrator'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const AdminUsersScreen(),
+                        ),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 8),
-                Card(
-                  color: Colors.white,
-                  child: ListTile(
-                    leading: const Icon(Icons.terminal, color: Colors.black87),
-                    title: const Text('Log Console Aktivitas'),
-                    subtitle: const Text(
-                        'Pantau log API, autentikasi, dan aktivitas sistem'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const AdminLogConsoleScreen(),
+                SmoothEntrance(
+                  index: 2,
+                  child: Card(
+                    color: Colors.white,
+                    child: ListTile(
+                      leading:
+                          const Icon(Icons.terminal, color: Colors.black87),
+                      title: const Text('Log Console Aktivitas'),
+                      subtitle: const Text(
+                          'Pantau log API, autentikasi, dan aktivitas sistem'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const AdminLogConsoleScreen(),
+                        ),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 8),
-                Card(
-                  color: Colors.white,
-                  child: ListTile(
-                    leading: const Icon(Icons.analytics, color: Colors.blue),
-                    title: const Text('Analisis Toko MeepleGo'),
-                    subtitle: const Text(
-                        'Pendapatan toko, total transaksi, stok, & peminjaman'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const AdminAnalyticsScreen(),
+                SmoothEntrance(
+                  index: 3,
+                  child: Card(
+                    color: Colors.white,
+                    child: ListTile(
+                      leading: const Icon(Icons.analytics, color: Colors.blue),
+                      title: const Text('Analisis Toko MeepleGo'),
+                      subtitle: const Text(
+                          'Pendapatan toko, total transaksi, stok, & peminjaman'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const AdminAnalyticsScreen(),
+                        ),
                       ),
                     ),
                   ),

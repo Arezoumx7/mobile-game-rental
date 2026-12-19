@@ -1,91 +1,78 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/user_model.dart';
-import '../../../core/services/app_state_provider.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/services/mock_data_service.dart';
 
 class AuthNotifier extends Notifier<UserModel?> {
   @override
   UserModel? build() => null;
 
   void loginAsRole(UserRole role) {
-    final users = ref.read(usersProvider);
-    final selected = users.firstWhere(
+    final users = ref.read(mockUsersProvider);
+    state = users.firstWhere(
       (u) => u.role == role,
       orElse: () => users.first,
     );
-    state = selected;
-    ref.read(activityLogProvider.notifier).addLog(
-          LogLevel.info,
-          'AUTH',
-          'Quick login sebagai ${selected.role.name} (${selected.email})',
-        );
   }
 
-  String? loginWithCredentials(String email, String password) {
-    final users = ref.read(usersProvider);
-    final matched = users.where(
-      (u) => u.email.toLowerCase() == email.trim().toLowerCase(),
-    );
-    if (matched.isEmpty) {
-      return 'Email tidak terdaftar.';
+  Future<String?> loginWithCredentials(String email, String password) async {
+    try {
+      final response = await ApiClient.dio.post(
+        '/users/login',
+        data: {'email': email, 'password': password},
+      );
+      state = UserModel.fromJson(response.data as Map<String, dynamic>);
+      return null;
+    } catch (_) {
+      return 'Email atau password salah (atau server API belum aktif).';
     }
-    final user = matched.first;
-    if (user.password != password) {
-      return 'Password salah.';
-    }
-    state = user;
-    ref.read(activityLogProvider.notifier).addLog(
-          LogLevel.info,
-          'AUTH',
-          'Login berhasil: ${user.email} (${user.role.name})',
-        );
-    return null;
   }
 
-  String? register({
+  Future<String?> registerUser({
     required String name,
     required String email,
-    required String phone,
-    required String address,
     required String password,
-  }) {
-    final users = ref.read(usersProvider);
-    final exists = users.any(
-      (u) => u.email.toLowerCase() == email.trim().toLowerCase(),
-    );
-    if (exists) {
-      return 'Email sudah digunakan.';
+    required UserRole role,
+    String? phone,
+    String? address,
+    String? storeName,
+  }) async {
+    try {
+      final response = await ApiClient.dio.post(
+        '/users/register',
+        data: {
+          'name': name,
+          'email': email,
+          'password': password,
+          'role': role.name,
+          'phone': phone,
+          'address': address,
+          'store_name': storeName,
+        },
+      );
+      state = UserModel.fromJson(response.data as Map<String, dynamic>);
+      return null;
+    } catch (e) {
+      return 'Gagal menyimpan ke database MySQL: $e';
     }
-    final newUser = UserModel(
-      id: 'user-${DateTime.now().millisecondsSinceEpoch}',
-      name: name.trim(),
-      email: email.trim(),
-      role: UserRole.user,
-      phone: phone.trim(),
-      address: address.trim(),
-      password: password,
-      latitude: -7.9553,
-      longitude: 112.6145,
+  }
+
+  void updateProfile({
+    required String name,
+    String? phone,
+    String? address,
+  }) {
+    final current = state;
+    if (current == null) return;
+    state = current.copyWith(
+      name: name,
+      phone: phone,
+      address: address,
     );
-    ref.read(usersProvider.notifier).addUser(newUser);
-    state = newUser;
-    ref.read(activityLogProvider.notifier).addLog(
-          LogLevel.action,
-          'REGISTER',
-          'Akun baru terdaftar: ${newUser.email}',
-        );
-    return null;
   }
 
   void logout() {
-    final current = state;
-    if (current != null) {
-      ref.read(activityLogProvider.notifier).addLog(
-            LogLevel.info,
-            'AUTH',
-            'Logout: ${current.email}',
-          );
-    }
     state = null;
   }
 }

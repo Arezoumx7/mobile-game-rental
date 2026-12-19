@@ -29,7 +29,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     }).toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Manajemen User (CRUD)')),
+      appBar: AppBar(title: const Text('Manajemen Pengguna')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showUserDialog(context),
         icon: const Icon(Icons.person_add),

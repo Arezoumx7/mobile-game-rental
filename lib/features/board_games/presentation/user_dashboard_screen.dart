@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/services/app_state_provider.dart';
 import '../../../core/widgets/board_game_cover.dart';
 import '../../auth/presentation/auth_provider.dart';
+import '../../auth/presentation/edit_profile_screen.dart';
 import '../../calculator/presentation/user_rental_calculator_screen.dart';
 import '../../calendar_booking/presentation/user_booking_calendar_screen.dart';
 import '../../map_location/presentation/store_map_screen.dart';
@@ -76,6 +77,16 @@ class _UserDashboardScreenState extends ConsumerState<UserDashboardScreen> {
                           ),
                         ),
                       ],
+                    ),
+                    IconButton(
+                      tooltip: 'Edit Profil',
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const EditProfileScreen(),
+                        ),
+                      ),
+                      icon: const Icon(Icons.edit_note, color: Colors.white),
                     ),
                     IconButton(
                       tooltip: 'Keluar',

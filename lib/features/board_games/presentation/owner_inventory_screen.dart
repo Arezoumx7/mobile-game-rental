@@ -88,7 +88,7 @@ class OwnerInventoryScreen extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Kelola Produk Toko (CRUD)')),
+      appBar: AppBar(title: const Text('Kelola Katalog Produk')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showProductDialog(context, ref),
         icon: const Icon(Icons.add),

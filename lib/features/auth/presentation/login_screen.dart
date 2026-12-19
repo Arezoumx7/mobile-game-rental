@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/models/user_model.dart';
 import 'auth_provider.dart';
+import 'register_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -26,12 +27,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
-  void _handleLogin() {
+  Future<void> _handleLogin() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    final error = ref.read(authProvider.notifier).loginWithCredentials(
+    final error = await ref.read(authProvider.notifier).loginWithCredentials(
           _emailCtrl.text,
           _passwordCtrl.text,
         );
+    if (!mounted) return;
     if (error != null) {
       setState(() => _errorMessage = error);
     }
